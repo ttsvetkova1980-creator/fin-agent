@@ -7,12 +7,10 @@ from datetime import datetime
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # ================= НАСТРОЙКИ =================
-# API PlusVibe (читаем из секретов GitHub или используем значения по умолчанию)
 PLUSVIBE_KEY = os.environ.get("PLUSVIBE_KEY", "sk-pv-7082573b031fd3c7419f9969ba2ff9cc")
 PLUSVIBE_URL = "https://plusvibeapi.ru/v1/chat/completions"
 MODEL = "deepseek-v4.1-flash"
 
-# Telegram
 TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "9298319166:AAFDrzZIuy8Gy-qJbdSQoS72t9r290INdmA")
 TG_CHAT_ID = os.environ.get("TG_CHAT_ID", "468140207")
 # =============================================
@@ -36,7 +34,7 @@ def get_moex_data(ticker: str) -> dict:
 def get_crypto_data(coin_id: str = 'bitcoin') -> dict:
     url = f"https://api.coingecko.com/api/v3/simple/price?ids={coin_id}&vs_currencies=usd&include_24hr_change=true"
     try:
-        time.sleep(2)  # Пауза, чтобы не превысить лимит CoinGecko
+        time.sleep(2)
         response = requests.get(url, timeout=15)
         response.raise_for_status()
         d = response.json()
@@ -70,6 +68,71 @@ def analyze_with_ai(moex, crypto):
     except Exception as e:
         return f"⚠️ Ошибка ИИ: {e}"
 
+def parse_verdicts(analysis):
+    """Извлекает вердикты из текста анализа"""
+    sber_verdict = "ДЕРЖАТЬ"
+    sber_reason = "анализ недоступен"
+    btc_verdict = "ДЕРЖАТЬ"
+    btc_reason = "анализ недоступен"
+    
+    # Ищем строку про SBER
+    for line in analysis.split('\n'):
+        if 'SBER:' in line or 'Сбербанк:' in line:
+            if 'ПОКУПАТЬ' in line:
+                sber_verdict = "ПОКУПАТЬ"
+            elif 'ПРОДАВАТЬ' in line:
+                sber_verdict = "ПРОДАВАТЬ"
+            elif 'ДЕРЖАТЬ' in line:
+                sber_verdict = "ДЕРЖАТЬ"
+            # Берём причину после тире
+            if '—' in line:
+                sber_reason = line.split('—')[1].strip()
+            elif '-' in line:
+                sber_reason = line.split('-', 1)[1].strip()
+            else:
+                sber_reason = line.split(':')[1].strip() if ':' in line else line
+            break
+    
+    # Ищем строку про Bitcoin
+    for line in analysis.split('\n'):
+        if 'Bitcoin:' in line or 'Биткоин:' in line:
+            if 'ПОКУПАТЬ' in line:
+                btc_verdict = "ПОКУПАТЬ"
+            elif 'ПРОДАВАТЬ' in line:
+                btc_verdict = "ПРОДАВАТЬ"
+            elif 'ДЕРЖАТЬ' in line:
+                btc_verdict = "ДЕРЖАТЬ"
+            if '—' in line:
+                btc_reason = line.split('—')[1].strip()
+            elif '-' in line:
+                btc_reason = line.split('-', 1)[1].strip()
+            else:
+                btc_reason = line.split(':')[1].strip() if ':' in line else line
+            break
+    
+    return sber_verdict, sber_reason, btc_verdict, btc_reason
+
+def save_to_csv(moex, crypto, sber_verdict, sber_reason, btc_verdict, btc_reason):
+    """Сохраняет вердикты в CSV файл"""
+    timestamp = datetime.now().strftime('%d.%m.%Y %H:%M')
+    
+    # Экранируем запятые в причинах (заменяем на точку с запятой)
+    sber_reason_safe = sber_reason.replace(',', ';')
+    btc_reason_safe = btc_reason.replace(',', ';')
+    
+    csv_line_sber = f"{timestamp},SBER,{moex['Цена (RUB)']},{sber_verdict},{sber_reason_safe}\n"
+    csv_line_btc = f"{timestamp},BTC,{crypto['Цена (USD)']},{btc_verdict},{btc_reason_safe}\n"
+    
+    try:
+        with open("decisions_log.csv", "a", encoding="utf-8") as f:
+            f.write(csv_line_sber)
+            f.write(csv_line_btc)
+        print("✅ Вердикты сохранены в decisions_log.csv")
+        print(f"   SBER: {sber_verdict} — {sber_reason_safe}")
+        print(f"   BTC: {btc_verdict} — {btc_reason_safe}")
+    except Exception as e:
+        print(f"⚠️ Ошибка записи в CSV: {e}")
+
 def send_to_telegram(text):
     url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
     payload = {"chat_id": TG_CHAT_ID, "text": text, "parse_mode": "HTML"}
@@ -88,40 +151,13 @@ def generate_report():
     print("🧠 Нейросеть анализирует...")
     analysis = analyze_with_ai(moex, crypto)
     
-    # Парсим вердикты из анализа
-    sber_verdict = "ДЕРЖАТЬ"
-    sber_reason = "анализ недоступен"
-    btc_verdict = "ДЕРЖАТЬ"
-    btc_reason = "анализ недоступен"
+    # Парсим вердикты
+    print("\n📝 Парсинг вердиктов...")
+    sber_verdict, sber_reason, btc_verdict, btc_reason = parse_verdicts(analysis)
     
-    if "SBER:" in analysis:
-        sber_line = analysis.split("SBER:")[1].split("\n")[0] if "SBER:" in analysis else ""
-        if "ПОКУПАТЬ" in sber_line:
-            sber_verdict = "ПОКУПАТЬ"
-        elif "ПРОДАВАТЬ" in sber_line:
-            sber_verdict = "ПРОДАВАТЬ"
-        sber_reason = sber_line.split("—")[1].strip() if "—" in sber_line else sber_line
-    
-    if "Bitcoin:" in analysis:
-        btc_line = analysis.split("Bitcoin:")[1].split("\n")[0] if "Bitcoin:" in analysis else ""
-        if "ПОКУПАТЬ" in btc_line:
-            btc_verdict = "ПОКУПАТЬ"
-        elif "ПРОДАВАТЬ" in btc_line:
-            btc_verdict = "ПРОДАВАТЬ"
-        btc_reason = btc_line.split("—")[1].strip() if "—" in btc_line else btc_line
-    
-    # Записываем в CSV
-    timestamp = datetime.now().strftime('%d.%m.%Y %H:%M')
-    csv_line_sber = f"{timestamp},SBER,{moex['Цена (RUB)']},{sber_verdict},{sber_reason}\n"
-    csv_line_btc = f"{timestamp},BTC,{crypto['Цена (USD)']},{btc_verdict},{btc_reason}\n"
-    
-    try:
-        with open("decisions_log.csv", "a", encoding="utf-8") as f:
-            f.write(csv_line_sber)
-            f.write(csv_line_btc)
-        print("✅ Вердикты сохранены в decisions_log.csv")
-    except Exception as e:
-        print(f"⚠️ Ошибка записи в CSV: {e}")
+    # Сохраняем в CSV
+    print("💾 Сохранение в CSV...")
+    save_to_csv(moex, crypto, sber_verdict, sber_reason, btc_verdict, btc_reason)
     
     # Отправляем в Telegram
     message = f"""
