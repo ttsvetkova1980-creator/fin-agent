@@ -8,6 +8,8 @@ on:
 jobs:
   run-agent:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     
     steps:
     - name: Checkout repository
@@ -28,3 +30,11 @@ jobs:
         TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
         TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
       run: python fin_agent.py
+      
+    - name: Commit decisions log
+      run: |
+        git config --local user.email "agent@github.com"
+        git config --local user.name "Financial Agent"
+        git add decisions_log.csv
+        git commit -m "Update decisions log" || echo "No changes to commit"
+        git push
