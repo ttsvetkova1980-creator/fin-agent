@@ -88,6 +88,42 @@ def generate_report():
     print("🧠 Нейросеть анализирует...")
     analysis = analyze_with_ai(moex, crypto)
     
+    # Парсим вердикты из анализа
+    sber_verdict = "ДЕРЖАТЬ"
+    sber_reason = "анализ недоступен"
+    btc_verdict = "ДЕРЖАТЬ"
+    btc_reason = "анализ недоступен"
+    
+    if "SBER:" in analysis:
+        sber_line = analysis.split("SBER:")[1].split("\n")[0] if "SBER:" in analysis else ""
+        if "ПОКУПАТЬ" in sber_line:
+            sber_verdict = "ПОКУПАТЬ"
+        elif "ПРОДАВАТЬ" in sber_line:
+            sber_verdict = "ПРОДАВАТЬ"
+        sber_reason = sber_line.split("—")[1].strip() if "—" in sber_line else sber_line
+    
+    if "Bitcoin:" in analysis:
+        btc_line = analysis.split("Bitcoin:")[1].split("\n")[0] if "Bitcoin:" in analysis else ""
+        if "ПОКУПАТЬ" in btc_line:
+            btc_verdict = "ПОКУПАТЬ"
+        elif "ПРОДАВАТЬ" in btc_line:
+            btc_verdict = "ПРОДАВАТЬ"
+        btc_reason = btc_line.split("—")[1].strip() if "—" in btc_line else btc_line
+    
+    # Записываем в CSV
+    timestamp = datetime.now().strftime('%d.%m.%Y %H:%M')
+    csv_line_sber = f"{timestamp},SBER,{moex['Цена (RUB)']},{sber_verdict},{sber_reason}\n"
+    csv_line_btc = f"{timestamp},BTC,{crypto['Цена (USD)']},{btc_verdict},{btc_reason}\n"
+    
+    try:
+        with open("decisions_log.csv", "a", encoding="utf-8") as f:
+            f.write(csv_line_sber)
+            f.write(csv_line_btc)
+        print("✅ Вердикты сохранены в decisions_log.csv")
+    except Exception as e:
+        print(f"⚠️ Ошибка записи в CSV: {e}")
+    
+    # Отправляем в Telegram
     message = f"""
 🤖 <b>Финансовый отчет</b>
 📅 {datetime.now().strftime('%d.%m.%Y %H:%M')}
@@ -106,9 +142,6 @@ def generate_report():
 ━━━━━━━━━━━━━━━━━━━━
 """
     send_to_telegram(message)
-    print("\n" + "=" * 60)
-    print(analysis)
-    print("=" * 60)
 
 if __name__ == "__main__":
     generate_report()
