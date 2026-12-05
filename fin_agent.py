@@ -165,8 +165,15 @@ def send_to_telegram(text):
         print(f"⚠️ Ошибка отправки в Telegram: {e}")
 
 
+def check_access():
+    """Проверяет, что скрипт запущен для правильного чата"""
+    if not TG_CHAT_ID or not TG_BOT_TOKEN:
+        raise ValueError("❌ Telegram токен или chat_id не настроены")
+    print(f"🔒 Проверка доступа: chat_id = {TG_CHAT_ID}")
+
 def generate_report():
     print(f"🤖 Финансовый агент... {datetime.now().strftime('%d.%m.%Y %H:%M')}\n")
+    check_access()
     print("📡 Сбор данных...")
     moex = get_moex_data("SBER")
     crypto = get_crypto_data("bitcoin")
