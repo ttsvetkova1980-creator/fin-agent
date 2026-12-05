@@ -7,12 +7,13 @@ from datetime import datetime
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # ================= НАСТРОЙКИ =================
-PLUSVIBE_KEY = os.environ.get("PLUSVIBE_KEY", "sk-pv-7082573b031fd3c7419f9969ba2ff9cc")
+# Ключи читаются только из GitHub Secrets
+PLUSVIBE_KEY = os.environ.get("PLUSVIBE_KEY")
 PLUSVIBE_URL = "https://plusvibeapi.ru/v1/chat/completions"
 MODEL = "deepseek-v4.1-flash"
 
-TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "9298319166:AAFDrzZIuy8Gy-qJbdSQoS72t9r290INdmA")
-TG_CHAT_ID = os.environ.get("TG_CHAT_ID", "468140207")
+TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN")
+TG_CHAT_ID = os.environ.get("TG_CHAT_ID")
 # =============================================
 
 
