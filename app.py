@@ -155,4 +155,7 @@ with col2:
         if verdict == 'ПОКУПАТЬ':
             st.success(f"Вердикт: {verdict}")
         elif verdict == 'ПРОДАВАТЬ':
-            st.error(f"Вердикт: {ver
+            st.error(f"Вердикт: {verdict}")
+        else:
+            st.info(f"Вердикт: {verdict}")
+        st.caption(last_btc['Причина'])
